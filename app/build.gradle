@@ -1,3 +1,9 @@
+import org.cyclonedx.Version
+import org.cyclonedx.generators.BomGeneratorFactory
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.cyclonedx.model.*
+import org.cyclonedx.model.component.evidence.Occurrence
+import org.cyclonedx.parsers.JsonParser
 import com.vanniktech.maven.publish.DeploymentValidation
 
 /*
@@ -10,6 +16,7 @@ import com.vanniktech.maven.publish.DeploymentValidation
 plugins {
     id 'com.android.library'
     id 'com.vanniktech.maven.publish' version '0.37.0'
+    id 'org.cyclonedx.bom' version '3.6.1'
     id 'signing'
 }
 
@@ -113,6 +120,9 @@ tasks.withType(Test).configureEach {
     }
 }
 
+project.ext {
+    libsodiumNativeVersion = '1.0.22'
+}
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
@@ -136,6 +146,90 @@ dependencies {
 }
 
 // Tasks
+
+// --- SBOM: include enriched SBOM (including the native library specification)
+
+tasks.cyclonedxDirectBom {
+    xmlOutput = null
+
+    componentName = project.ext.artifactId
+    componentGroup = project.ext.groupId
+    componentVersion = project.ext.version
+    componentDescription = project.ext.description
+
+    def license = new License()
+    license.name = 'MPL-2.0'
+    license.url = 'https://mozilla.org/MPL/2.0/'
+
+    def licenses = new LicenseChoice()
+    licenses.addLicense(license)
+
+    licenseChoice = licenses
+}
+
+abstract class EnrichSbomTask extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getInputFile()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void generate() {
+        def bom = new JsonParser().parse(inputFile.get().asFile)
+        def rootRef = bom.metadata.component.bomRef
+
+        def libsodiumNative = new Component()
+        def evidence = new Evidence()
+        def licenses = new LicenseChoice()
+        def externalReference = new ExternalReference()
+        libsodiumNative.type = Component.Type.LIBRARY
+        libsodiumNative.bomRef = "native:libsodium@${project.libsodiumNativeVersion}"
+        libsodiumNative.name = 'libsodium'
+        libsodiumNative.version = project.libsodiumNativeVersion
+        libsodiumNative.purl = "pkg:generic/libsodium@${project.libsodiumNativeVersion}"
+        libsodiumNative.cpe = "cpe:2.3:a:libsodium:libsodium:${project.libsodiumNativeVersion}:*:*:*:*:*:*:*"
+        libsodiumNative.licenses = licenses
+        def license = new License()
+        license.name = 'ISC'
+        license.url = 'https://www.isc.org/licenses/'
+        licenses.addLicense(license)
+        libsodiumNative.evidence = evidence
+        ['jni/arm64-v8a/libsodium.so', 'jni/armeabi-v7a/libsodium.so', 'jni/x86/libsodium.so', 'jni/x86_64/libsodium.so'].each {
+            def occurrence = new Occurrence()
+            occurrence.location = it
+            libsodiumNative.evidence.addOccurrence(occurrence)
+        }
+        externalReference.type = ExternalReference.Type.VCS
+        externalReference.url = 'https://github.com/jedisct1/libsodium'
+        libsodiumNative.externalReferences = [externalReference]
+        bom.addComponent(libsodiumNative)
+
+        // Add the edge to the dependency graph as well, not just the component list
+        def rootDep = bom.dependencies?.find { it.ref == rootRef }
+        if (rootDep == null) {
+            rootDep = new Dependency(rootRef)
+            bom.addDependency(rootDep)
+        }
+        rootDep.addDependency(new Dependency(libsodiumNative.bomRef))
+
+        def outFile = new File(outputDir.get().asFile, "META-INF/sbom/${project.ext.artifactId}.cdx.json")
+        outFile.parentFile.mkdirs()
+        outFile.text = BomGeneratorFactory.createJson(Version.VERSION_16, bom).toJsonString()
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def generateBom = tasks.register("enrich${variant.name.capitalize()}Sbom", EnrichSbomTask) {
+            inputFile.set(tasks.named('cyclonedxDirectBom', CyclonedxDirectTask).flatMap { it.jsonOutput })
+        }
+        // AGP sets outputDir to a location under build/generated/ and adds the task dependency
+        variant.sources.resources?.addGeneratedSourceDirectory(generateBom, { it.outputDir })
+    }
+}
+
 signing {
     // This will use the GPG Agent
     // to sign the jar
