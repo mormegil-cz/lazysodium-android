@@ -1,3 +1,5 @@
+import com.vanniktech.maven.publish.DeploymentValidation
+
 /*
  * Copyright (c) Terl Tech Ltd • 04/04/2020, 00:05 • goterl.com
  *
@@ -7,7 +9,7 @@
  */
 plugins {
     id 'com.android.library'
-    id 'com.vanniktech.maven.publish' version '0.36.0'
+    id 'com.vanniktech.maven.publish' version '0.37.0'
     id 'signing'
 }
 
@@ -114,7 +116,7 @@ tasks.withType(Test).configureEach {
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
-    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'net.java.dev.jna:jna:5.19.1@aar'
 
     // Test libs
     testImplementation "junit:junit:$jUnitVersion"
@@ -142,7 +144,7 @@ signing {
 }
 
 mavenPublishing {
-    publishToMavenCentral()
+    publishToMavenCentral(false, DeploymentValidation.NONE)
     signAllPublications()
 
     coordinates(project.ext.groupId, project.ext.artifactId, project.ext.version)

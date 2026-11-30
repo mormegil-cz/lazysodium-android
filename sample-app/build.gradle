@@ -6,7 +6,7 @@ android {
     compileSdkVersion 37
     defaultConfig {
         applicationId "com.goterl.lazysodium.example"
-        minSdkVersion 21
+        minSdkVersion 23
         targetSdkVersion 37
         multiDexEnabled = true
         versionCode 9
@@ -24,8 +24,8 @@ android {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation(project(":app"))
-    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'net.java.dev.jna:jna:5.19.1@aar'
 
-    implementation "androidx.appcompat:appcompat:1.7.1"
-    implementation "com.google.android.material:material:1.13.0"
+    implementation "androidx.appcompat:appcompat:1.8.0"
+    implementation "com.google.android.material:material:1.14.0"
 }
