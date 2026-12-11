@@ -1,10 +1,10 @@
+import com.vanniktech.maven.publish.DeploymentValidation
 import org.cyclonedx.Version
 import org.cyclonedx.generators.BomGeneratorFactory
 import org.cyclonedx.gradle.CyclonedxDirectTask
 import org.cyclonedx.model.*
 import org.cyclonedx.model.component.evidence.Occurrence
 import org.cyclonedx.parsers.JsonParser
-import com.vanniktech.maven.publish.DeploymentValidation
 
 /*
  * Copyright (c) Terl Tech Ltd • 04/04/2020, 00:05 • goterl.com
@@ -75,8 +75,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
     }
     packagingOptions {
         resources {
